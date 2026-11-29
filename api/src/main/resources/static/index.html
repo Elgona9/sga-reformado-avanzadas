@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SGA Reformado · Universidad Distrital</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="tema-navidad">
+    <!-- =================================================================
+         SLOTS DE DECORACIÓN NAVIDEÑA
+         - #navidad-guirnalda: franja superior (luces CSS o imagen banner).
+         - #navidad-nieve: capa decorativa sin bloquear clics.
+         Para usar imágenes propias, guárdalas en static/img/ y colócalas
+         dentro de estos contenedores o en las esquinas del encabezado.
+         ================================================================= -->
+    <div id="navidad-guirnalda" class="navidad-guirnalda" aria-hidden="true"></div>
+    <div id="navidad-nieve" class="navidad-nieve" aria-hidden="true"></div>
+
+    <header class="encabezado">
+        <!-- SLOT NAVIDEÑO: esquina izquierda (puedes poner un <img> o SVG de rama/esfera) -->
+        <div id="navidad-esquina-izq" class="navidad-esquina navidad-esquina--izq" aria-hidden="true">✦</div>
+
+        <div class="encabezado__contenido">
+            <div>
+                <p class="encabezado__subtitulo">Universidad Distrital Francisco José de Caldas</p>
+                <h1 class="encabezado__titulo">SGA Reformado</h1>
+            </div>
+
+            <div class="encabezado__acciones">
+                <button id="btn-toggle-navidad" type="button" class="btn btn--secundario">
+                    Decorado navideño: ON
+                </button>
+            </div>
+        </div>
+
+        <!-- SLOT NAVIDEÑO: esquina derecha (puedes poner un <img> o SVG de moño/copo) -->
+        <div id="navidad-esquina-der" class="navidad-esquina navidad-esquina--der" aria-hidden="true">✦</div>
+    </header>
+
+    <!-- Navegación principal por pestañas (C: Grupos, A: Inscripciones, B: Calificaciones) -->
+    <nav class="navegacion" aria-label="Secciones del sistema">
+        <button type="button" class="tab tab--activa" data-vista="vista-grupos">
+            Grupos
+        </button>
+        <button type="button" class="tab" data-vista="vista-inscripciones">
+            Inscripciones
+        </button>
+        <button type="button" class="tab" data-vista="vista-calificaciones">
+            Calificaciones
+        </button>
+    </nav>
+
+    <main class="contenedor">
+        <!-- Zona global de alertas para mostrar mensajes de éxito o errores de la API (R9) -->
+        <div id="alerta-global" class="alerta alerta--oculta" role="alert"></div>
+
+        <!-- ===============================================================
+             VISTA 1 (Frente C): Listado principal de grupos (GET /api/grupos)
+             =============================================================== -->
+        <section id="vista-grupos" class="vista vista--activa">
+            <div class="tarjeta">
+                <div class="tarjeta__cabecera">
+                    <div>
+                        <h2>Listado de grupos académicos</h2>
+                        <p class="texto-suave">Consulta de cupos, estado y disponibilidad desde la API.</p>
+                    </div>
+                    <button id="btn-recargar-grupos" type="button" class="btn btn--primario">
+                        Recargar
+                    </button>
+                </div>
+
+                <!-- Filtros conectados a GET /api/grupos?idPeriodo=&idAsignatura= -->
+                <form id="form-filtros-grupos" class="filtros">
+                    <div class="campo">
+                        <label for="filtro-periodo">Periodo</label>
+                        <select id="filtro-periodo">
+                            <option value="">Todos los periodos</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="filtro-asignatura">Asignatura</label>
+                        <select id="filtro-asignatura">
+                            <option value="">Todas las asignaturas</option>
+                        </select>
+                    </div>
+
+                    <div class="campo campo--crecer">
+                        <label for="filtro-busqueda">Buscar en resultados</label>
+                        <input id="filtro-busqueda" type="text" placeholder="Código, asignatura, docente o espacio...">
+                    </div>
+
+                    <div class="filtros__botones">
+                        <button type="submit" class="btn btn--primario">Filtrar</button>
+                        <button id="btn-limpiar-filtros" type="button" class="btn btn--borde">Limpiar</button>
+                    </div>
+                </form>
+
+                <!-- Resumen rápido del listado -->
+                <div class="resumen-barra">
+                    <span id="contador-grupos">Cargando grupos...</span>
+                </div>
+
+                <!-- Tabla principal de grupos -->
+                <div class="tabla-contenedor">
+                    <table class="tabla">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Periodo</th>
+                                <th>Asignatura</th>
+                                <th>Grupo</th>
+                                <th>Docente</th>
+                                <th>Espacio</th>
+                                <th>Estado</th>
+                                <th>Ocupación</th>
+                                <th>Disponibles</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-grupos-body">
+                            <tr>
+                                <td colspan="9" class="tabla__vacia">Cargando información...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===============================================================
+             VISTA 2 (Frente A · Commit #22): Pantalla de inscripción
+             =============================================================== -->
+        <section id="vista-inscripciones" class="vista">
+            <div class="tarjeta">
+                <h2>Inscripción de estudiantes</h2>
+                <p class="texto-suave">
+                    Sección reservada para el módulo de inscripciones (frente A).
+                </p>
+            </div>
+        </section>
+
+        <!-- ===============================================================
+             VISTA 3 (Frente B · Commit #23): Calificaciones y definitivas
+             =============================================================== -->
+        <section id="vista-calificaciones" class="vista">
+            <div class="tarjeta">
+                <h2>Calificaciones y nota definitiva</h2>
+                <p class="texto-suave">
+                    Sección reservada para el módulo de calificaciones y definitivas (frente B).
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="pie">
+        <span>SGA Reformado · Bases de Datos Avanzadas · Grupo 82</span>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
