@@ -1,6 +1,7 @@
 package co.edu.udistrital.sga.repository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,8 +16,8 @@ import co.edu.udistrital.sga.model.Inscripcion;
 @Repository
 public class InscripcionRepository {
 
-    // Consulta base de una inscripcion con sus datos legibles. Los siguientes
-    // commits (GET, retirar) le agregan su WHERE; aqui se filtra por estudiante y grupo.
+    // Consulta base de una inscripcion con sus datos legibles. Cada metodo le
+    // agrega su propio WHERE (por id, por estudiante y grupo, o filtros del listado).
     private static final String SELECT_INSCRIPCION =
             "SELECT i.id_inscripcion, i.id_estudiante, e.codigo AS estudiante_codigo, "
             + "u.nombres || ' ' || u.apellidos AS estudiante_nombre, "
@@ -50,6 +51,43 @@ public class InscripcionRepository {
     }
 
     /**
+     * Lista las inscripciones, de la más reciente a la más antigua. Los tres
+     * filtros son opcionales: el WHERE se arma de forma dinámica según los
+     * parámetros recibidos, para no pasar nulos sin tipo a JdbcTemplate (PostgreSQL
+     * no deduce el tipo de un parámetro nulo con "? IS NULL OR ...").
+     */
+    public List<Inscripcion> listar(Integer idEstudiante, Integer idGrupo, String estado) {
+        StringBuilder sql = new StringBuilder(SELECT_INSCRIPCION);
+
+        List<Object> parametros = new ArrayList<>();
+        List<String> condiciones = new ArrayList<>();
+        if (idEstudiante != null) {
+            condiciones.add("i.id_estudiante = ?");
+            parametros.add(idEstudiante);
+        }
+        if (idGrupo != null) {
+            condiciones.add("i.id_grupo = ?");
+            parametros.add(idGrupo);
+        }
+        if (estado != null) {
+            condiciones.add("i.estado = ?");
+            parametros.add(estado);
+        }
+        if (!condiciones.isEmpty()) {
+            sql.append(" WHERE ").append(String.join(" AND ", condiciones));
+        }
+        sql.append(" ORDER BY i.id_inscripcion DESC");
+
+        return jdbc.query(sql.toString(), MAPEADOR_INSCRIPCION, parametros.toArray());
+    }
+
+    /** Devuelve la inscripcion con sus datos legibles, o vacío si no existe. */
+    public Optional<Inscripcion> buscarPorId(int id) {
+        return jdbc.query(SELECT_INSCRIPCION + " WHERE i.id_inscripcion = ?", MAPEADOR_INSCRIPCION, id)
+                .stream().findFirst();
+    }
+
+    /**
      * Inscribe al estudiante en el grupo mediante pr_inscribir_estudiante, que
      * bloquea grupo y estudiante, valida cuenta activa, grupo abierto, ventana de
      * fechas, cupo y traslapes (RN-19 a RN-22), inserta o reactiva la fila y la
@@ -57,8 +95,9 @@ public class InscripcionRepository {
      *
      * El procedimiento no tiene parametros OUT, así que el id no vuelve del CALL:
      * se lee después por (id_estudiante, id_grupo), que es UNIQUE. Sirve también
-     * cuando la fila existía como 'Retirado' y se reactivó. @Transactional para que
-     * el CALL y la lectura compartan transacción y el resultado sea consistente.
+     * cuando la fila existía como 'Retirado' y se reactivó (reinscripción).
+     * @Transactional para que el CALL y la lectura compartan transacción y el
+     * resultado sea consistente.
      *
      * @return la inscripcion creada (o reactivada) con sus datos legibles.
      */
@@ -69,11 +108,44 @@ public class InscripcionRepository {
                 new IllegalStateException("La inscripcion no quedo registrada tras pr_inscribir_estudiante"));
     }
 
+    /**
+     * Marca la inscripcion como 'Retirado'. El UPDATE lleva "estado <> 'Retirado'"
+     * para que la comprobación y el cambio sean una sola operación atómica: dos
+     * retiros simultáneos no pueden pasar ambos. La fila se conserva (no se borra)
+     * para mantener el historial y las calificaciones; la reinscripción la reactiva
+     * pr_inscribir_estudiante. El UPDATE y la relectura comparten transacción.
+     *
+     * @return la inscripcion actualizada, o vacío si no se tocó ninguna fila (no
+     *         existe o ya estaba retirada; el controlador distingue cuál de las dos).
+     */
+    @Transactional
+    public Optional<Inscripcion> retirar(int id) {
+        int filas = jdbc.update(
+                "UPDATE inscripcion SET estado = 'Retirado' "
+                        + "WHERE id_inscripcion = ? AND estado <> 'Retirado'", id);
+        if (filas == 0) {
+            return Optional.empty();
+        }
+        return buscarPorId(id);
+    }
+
+    /**
+     * Elimina la inscripcion. Si tiene calificaciones, la FK de calificacion con
+     * ON DELETE RESTRICT lo impide y la base lanza una violación 23503, que el
+     * manejador traduce a 409.
+     *
+     * @return true si la inscripcion existía y se eliminó.
+     */
+    @Transactional
+    public boolean eliminar(int id) {
+        return jdbc.update("DELETE FROM inscripcion WHERE id_inscripcion = ?", id) > 0;
+    }
+
     /** Busca la inscripcion de un estudiante en un grupo; vacío si no existe. */
     private Optional<Inscripcion> buscarPorEstudianteYGrupo(int idEstudiante, int idGrupo) {
-        List<Inscripcion> filas = jdbc.query(
+        return jdbc.query(
                 SELECT_INSCRIPCION + " WHERE i.id_estudiante = ? AND i.id_grupo = ?",
-                MAPEADOR_INSCRIPCION, idEstudiante, idGrupo);
-        return filas.stream().findFirst();
+                MAPEADOR_INSCRIPCION, idEstudiante, idGrupo)
+                .stream().findFirst();
     }
 }
