@@ -406,6 +406,116 @@ body.tema-navidad .navidad-esquina {
     color: var(--color-acento);
 }
 
+/* =====================================================================
+   Inscripciones (Frente A · Commit #22)
+   - Separación entre las tarjetas apiladas de la vista de inscripciones.
+   - Etiquetas para los estados de inscripcion (Inscrito, Retirado, EnEspera).
+   - Botón compacto para las acciones dentro de las tablas.
+   - Cuadrícula semanal del horario personal (días en columnas, horas en filas).
+   ===================================================================== */
+
+.tarjeta + .tarjeta {
+    margin-top: 1.25rem;
+}
+
+.etiqueta--inscrito {
+    background-color: var(--color-exito-bg);
+    color: var(--color-exito-txt);
+}
+
+.etiqueta--retirado {
+    background-color: var(--color-error-bg);
+    color: var(--color-acento);
+}
+
+.etiqueta--enespera {
+    background-color: var(--color-crema);
+    color: var(--color-primario);
+}
+
+.btn--chico {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.82rem;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Cuadrícula: columnas de igual ancho salvo la de horas; en pantallas angostas hace scroll horizontal. */
+.horario-grid {
+    table-layout: fixed;
+    min-width: 760px;
+}
+
+.horario-grid thead th {
+    text-align: center;
+}
+
+.horario-grid thead th:first-child {
+    width: 112px;
+}
+
+.horario-grid tbody tr:hover {
+    background-color: transparent;
+}
+
+.horario-grid tbody td {
+    height: 54px;
+    padding: 3px;
+    border-left: 1px solid var(--color-crema);
+    vertical-align: top;
+}
+
+.horario-grid .horario-hora {
+    background-color: var(--color-crema);
+    color: var(--color-primario);
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--color-borde);
+}
+
+/* Tarjeta de un bloque dentro de la celda; tres variantes de la paleta según el grupo. */
+.horario-bloque {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+    padding: 0.25rem 0.45rem;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    line-height: 1.25;
+    cursor: default;
+}
+
+.horario-bloque + .horario-bloque {
+    margin-top: 3px;
+}
+
+.horario-bloque span {
+    opacity: 0.85;
+}
+
+.horario-bloque--0 {
+    background-color: var(--color-primario);
+    color: var(--color-marfil);
+}
+
+.horario-bloque--1 {
+    background-color: var(--color-acento);
+    color: #FFFFFF;
+}
+
+.horario-bloque--2 {
+    background-color: var(--color-crema);
+    color: var(--color-primario);
+    border: 1px solid var(--color-acento);
+}
+
 .pie {
     position: relative;
     z-index: 1;

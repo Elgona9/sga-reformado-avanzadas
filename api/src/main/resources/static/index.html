@@ -130,13 +130,110 @@
 
         <!-- ===============================================================
              VISTA 2 (Frente A · Commit #22): Pantalla de inscripción
+             La lógica vive en inscripciones.js. Los errores 400/409 de la API
+             (cupo lleno, traslape, grupo cerrado...) salen en #alerta-global.
              =============================================================== -->
         <section id="vista-inscripciones" class="vista">
+            <!-- a) Formulario: POST /api/inscripciones -->
             <div class="tarjeta">
-                <h2>Inscripción de estudiantes</h2>
-                <p class="texto-suave">
-                    Sección reservada para el módulo de inscripciones (frente A).
-                </p>
+                <div class="tarjeta__cabecera">
+                    <div>
+                        <h2>Inscripción de estudiantes</h2>
+                        <p class="texto-suave">Elija periodo, estudiante y grupo; las reglas de negocio las valida la base de datos.</p>
+                    </div>
+                </div>
+
+                <form id="form-inscripcion" class="filtros">
+                    <div class="campo">
+                        <label for="insc-periodo">Periodo académico</label>
+                        <select id="insc-periodo"></select>
+                    </div>
+
+                    <div class="campo campo--crecer">
+                        <label for="insc-estudiante">Estudiante</label>
+                        <select id="insc-estudiante">
+                            <option value="">Seleccione un estudiante</option>
+                        </select>
+                    </div>
+
+                    <div class="campo campo--crecer">
+                        <label for="insc-grupo">Grupo</label>
+                        <select id="insc-grupo">
+                            <option value="">Seleccione un grupo</option>
+                        </select>
+                    </div>
+
+                    <div class="filtros__botones">
+                        <button type="submit" class="btn btn--primario">Inscribir</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- b) Inscripciones del estudiante: GET /api/inscripciones?idEstudiante= -->
+            <div class="tarjeta">
+                <div class="tarjeta__cabecera">
+                    <div>
+                        <h2>Inscripciones del estudiante</h2>
+                        <p class="texto-suave">Retire una inscripción vigente o reinscriba una retirada.</p>
+                    </div>
+                </div>
+
+                <div class="resumen-barra">
+                    <span id="insc-contador">Seleccione un estudiante.</span>
+                </div>
+
+                <div class="tabla-contenedor">
+                    <table class="tabla">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Periodo</th>
+                                <th>Asignatura</th>
+                                <th>Grupo</th>
+                                <th>Fecha</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="insc-tabla-body">
+                            <tr>
+                                <td colspan="7" class="tabla__vacia">Seleccione un estudiante para ver sus inscripciones.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- c) Horario personal en cuadrícula semanal: GET /api/estudiantes/{id}/horario?periodo= -->
+            <div class="tarjeta">
+                <div class="tarjeta__cabecera">
+                    <div>
+                        <h2>Horario personal</h2>
+                        <p class="texto-suave">Bloques de los grupos en los que el estudiante está inscrito, de lunes a sábado.</p>
+                    </div>
+                </div>
+
+                <div class="resumen-barra">
+                    <span id="horario-resumen">Seleccione un estudiante.</span>
+                </div>
+
+                <div class="tabla-contenedor">
+                    <table class="tabla horario-grid">
+                        <thead>
+                            <tr>
+                                <th>Hora</th>
+                                <th>Lunes</th>
+                                <th>Martes</th>
+                                <th>Miércoles</th>
+                                <th>Jueves</th>
+                                <th>Viernes</th>
+                                <th>Sábado</th>
+                            </tr>
+                        </thead>
+                        <!-- Las filas (06:00 a 21:00) las genera inscripciones.js -->
+                        <tbody id="horario-body"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
@@ -158,5 +255,6 @@
     </footer>
 
     <script src="app.js"></script>
+    <script src="inscripciones.js"></script>
 </body>
 </html>
