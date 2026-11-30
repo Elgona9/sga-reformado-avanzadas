@@ -11,31 +11,38 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import co.edu.udistrital.sga.exception.RecursoNoEncontradoException;
 import co.edu.udistrital.sga.exception.SolicitudInvalidaException;
 import co.edu.udistrital.sga.model.Estudiante;
 import co.edu.udistrital.sga.model.EstudianteSolicitud;
+import co.edu.udistrital.sga.model.HorarioEstudiante;
 import co.edu.udistrital.sga.repository.EstudianteRepository;
+import co.edu.udistrital.sga.repository.InscripcionRepository;
 
 /**
- * CRUD de estudiantes.
+ * CRUD de estudiantes y consulta de su horario personal.
  *
- * GET    /api/estudiantes        200  lista
- * GET    /api/estudiantes/{id}   200  detalle     | 404 si no existe
- * POST   /api/estudiantes        201  creado      | 400 datos inválidos | 409 UNIQUE/FK/CHECK violado
- * PUT    /api/estudiantes/{id}   200  actualizado | 404 | 400 | 409
- * DELETE /api/estudiantes/{id}   204  eliminado   | 404 | 409 si tiene inscripciones o bitácora asociada
+ * GET    /api/estudiantes                          200  lista
+ * GET    /api/estudiantes/{id}                     200  detalle     | 404 si no existe
+ * GET    /api/estudiantes/{idEstudiante}/horario   200  horario (filtro opcional periodo) | 404 si el estudiante no existe
+ * POST   /api/estudiantes                          201  creado      | 400 datos inválidos | 409 UNIQUE/FK/CHECK violado
+ * PUT    /api/estudiantes/{id}                     200  actualizado | 404 | 400 | 409
+ * DELETE /api/estudiantes/{id}                     204  eliminado   | 404 | 409 si tiene inscripciones o bitácora asociada
  */
 @RestController
 @RequestMapping("/api/estudiantes")
 public class EstudianteController {
 
     private final EstudianteRepository repositorio;
+    // El horario personal sale de las inscripciones, por eso lo sirve InscripcionRepository.
+    private final InscripcionRepository inscripciones;
 
-    public EstudianteController(EstudianteRepository repositorio) {
+    public EstudianteController(EstudianteRepository repositorio, InscripcionRepository inscripciones) {
         this.repositorio = repositorio;
+        this.inscripciones = inscripciones;
     }
 
     @GetMapping
@@ -46,6 +53,22 @@ public class EstudianteController {
     @GetMapping("/{id}")
     public Estudiante obtener(@PathVariable int id) {
         return repositorio.buscarPorId(id).orElseThrow(() -> noExiste(id));
+    }
+
+    /**
+     * Horario personal del estudiante: los bloques de los grupos donde está
+     * 'Inscrito', ordenados por día y hora. El parámetro periodo (por ejemplo
+     * 2026-3) es opcional. Se comprueba antes que el estudiante exista para
+     * distinguir un 404 de un horario vacío (200 con lista vacía).
+     */
+    @GetMapping("/{idEstudiante}/horario")
+    public List<HorarioEstudiante> horario(
+            @PathVariable int idEstudiante,
+            @RequestParam(required = false) String periodo) {
+        if (repositorio.buscarPorId(idEstudiante).isEmpty()) {
+            throw noExiste(idEstudiante);
+        }
+        return inscripciones.listarHorarioEstudiante(idEstudiante, periodo);
     }
 
     @PostMapping

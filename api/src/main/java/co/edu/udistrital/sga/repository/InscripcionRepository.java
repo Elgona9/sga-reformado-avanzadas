@@ -1,6 +1,7 @@
 package co.edu.udistrital.sga.repository;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,9 +11,10 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import co.edu.udistrital.sga.model.HorarioEstudiante;
 import co.edu.udistrital.sga.model.Inscripcion;
 
-/** Acceso a la tabla inscripcion con JdbcTemplate (SQL escrito a mano, sin ORM). */
+/** Acceso a la tabla inscripcion y a la vista vw_horario_estudiante con JdbcTemplate (SQL escrito a mano, sin ORM). */
 @Repository
 public class InscripcionRepository {
 
@@ -43,6 +45,25 @@ public class InscripcionRepository {
             rs.getString("periodo_codigo"),
             rs.getObject("fecha_inscripcion", LocalDateTime.class),
             rs.getString("estado"));
+
+    // Fila del horario personal: la vista vw_horario_estudiante ya trae todo resuelto.
+    private static final RowMapper<HorarioEstudiante> MAPEADOR_HORARIO_ESTUDIANTE = (rs, fila) -> new HorarioEstudiante(
+            rs.getInt("id_estudiante"),
+            rs.getString("codigo_estudiante"),
+            rs.getString("estudiante"),
+            rs.getInt("id_inscripcion"),
+            rs.getInt("id_horario"),
+            rs.getInt("id_grupo"),
+            rs.getString("asignatura_codigo"),
+            rs.getString("asignatura_nombre"),
+            rs.getInt("numero"),
+            rs.getString("periodo_codigo"),
+            rs.getString("docente"),
+            rs.getString("espacio_codigo"),
+            rs.getInt("dia_semana"),
+            rs.getString("dia"),
+            rs.getObject("hora_inicio", LocalTime.class),
+            rs.getObject("hora_fin", LocalTime.class));
 
     private final JdbcTemplate jdbc;
 
@@ -85,6 +106,33 @@ public class InscripcionRepository {
     public Optional<Inscripcion> buscarPorId(int id) {
         return jdbc.query(SELECT_INSCRIPCION + " WHERE i.id_inscripcion = ?", MAPEADOR_INSCRIPCION, id)
                 .stream().findFirst();
+    }
+
+    /**
+     * Horario personal del estudiante desde vw_horario_estudiante (solo
+     * inscripciones en estado 'Inscrito'), ordenado por día y hora de inicio.
+     * El periodo es opcional: si es nulo o vacío se devuelven todos los periodos;
+     * el WHERE se arma de forma dinámica por la misma razón que en listar. Un
+     * estudiante sin inscripciones vigentes (o un periodo sin coincidencias)
+     * produce una lista vacía; verificar que el estudiante exista es cosa del
+     * controlador.
+     */
+    public List<HorarioEstudiante> listarHorarioEstudiante(int idEstudiante, String periodo) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT id_estudiante, codigo_estudiante, estudiante, id_inscripcion, id_horario, "
+                + "id_grupo, asignatura_codigo, asignatura_nombre, numero, periodo_codigo, docente, "
+                + "espacio_codigo, dia_semana, dia, hora_inicio, hora_fin "
+                + "FROM vw_horario_estudiante WHERE id_estudiante = ?");
+
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(idEstudiante);
+        if (periodo != null && !periodo.isBlank()) {
+            sql.append(" AND periodo_codigo = ?");
+            parametros.add(periodo.trim());
+        }
+        sql.append(" ORDER BY dia_semana, hora_inicio");
+
+        return jdbc.query(sql.toString(), MAPEADOR_HORARIO_ESTUDIANTE, parametros.toArray());
     }
 
     /**

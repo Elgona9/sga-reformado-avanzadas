@@ -11,6 +11,8 @@
 --        RN-19, RN-20)
 --   V03. vw_horario_grupo · horario completo por grupo, con datos de
 --        asignatura, docente y espacio (apoya RN-15, RN-16, RN-22)
+--   V04. vw_horario_estudiante · horario personal de cada estudiante a
+--        partir de sus inscripciones vigentes (apoya RN-22)
 -- =====================================================================
 
 
@@ -148,6 +150,55 @@ JOIN espacio_fisico ef ON ef.id_espacio = g.id_espacio;
 
 
 -- =====================================================================
+-- V04 · vw_horario_estudiante
+-- =====================================================================
+-- Horario personal de cada estudiante. Una fila por cada bloque de horario
+-- de cada grupo en el que el estudiante tiene una inscripción vigente
+-- (estado 'Inscrito'). Reutiliza vw_horario_grupo, que ya resuelve
+-- asignatura, periodo, docente y espacio, y le agrega los datos del
+-- estudiante y de la inscripción.
+--   id_estudiante     : estudiante dueño del horario
+--   codigo_estudiante : código estudiantil (11 dígitos)
+--   estudiante        : nombre completo (nombres y apellidos)
+--   id_inscripcion    : inscripción que origina el bloque
+--   id_horario        : identificador del bloque horario
+--   id_grupo          : grupo al que pertenece el bloque
+--   asignatura_codigo, asignatura_nombre, numero, periodo_codigo, docente,
+--   espacio_codigo, dia_semana, dia, hora_inicio, hora_fin
+--                     : se toman tal cual de vw_horario_grupo (V03)
+-- Las inscripciones 'Retirado' y 'EnEspera' no aparecen: un retiro libera
+-- el horario y una plaza en espera aún no ocupa franja. Es la misma
+-- condición que usa el procedimiento al validar traslapes (RN-22), así que
+-- un estudiante nunca debe tener dos bloques solapados en esta vista.
+-- Se consulta desde GET /api/estudiantes/{idEstudiante}/horario, que añade
+-- su propio filtro por estudiante y periodo y su propio ORDER BY.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE VIEW vw_horario_estudiante AS
+SELECT i.id_estudiante,
+       e.codigo                        AS codigo_estudiante,
+       u.nombres || ' ' || u.apellidos AS estudiante,
+       i.id_inscripcion,
+       hg.id_horario,
+       hg.id_grupo,
+       hg.asignatura_codigo,
+       hg.asignatura_nombre,
+       hg.numero,
+       hg.periodo_codigo,
+       hg.docente,
+       hg.espacio_codigo,
+       hg.dia_semana,
+       hg.dia,
+       hg.hora_inicio,
+       hg.hora_fin
+FROM inscripcion i
+JOIN estudiante e ON e.id_estudiante = i.id_estudiante
+JOIN usuario u ON u.id_usuario = e.id_usuario
+JOIN vw_horario_grupo hg ON hg.id_grupo = i.id_grupo
+WHERE i.estado = 'Inscrito'
+ORDER BY i.id_estudiante, hg.dia_semana, hg.hora_inicio;
+
+
+-- =====================================================================
 -- Consultas de comprobación (ejecutar manualmente, no son parte del esquema)
 -- =====================================================================
 -- [V01] Notas definitivas ponderadas de las inscripciones del grupo 1.
@@ -202,3 +253,26 @@ JOIN espacio_fisico ef ON ef.id_espacio = g.id_espacio;
 --  AND h1.hora_inicio < h2.hora_fin
 --  AND h2.hora_inicio < h1.hora_fin
 -- ORDER BY h1.docente, h1.periodo_codigo, h1.dia_semana;
+
+-- [V04] Horario personal del estudiante 1 en el periodo actual (2026-3).
+--       El estudiante 1 está inscrito en g14 (Lun/Mié 11:00-13:00).
+-- SELECT dia, hora_inicio, hora_fin, asignatura_codigo, numero,
+--        docente, espacio_codigo
+-- FROM vw_horario_estudiante
+-- WHERE id_estudiante = 1 AND periodo_codigo = '2026-3'
+-- ORDER BY dia_semana, hora_inicio;
+
+-- [V04] Posibles traslapes de un mismo estudiante dentro de un periodo
+--       (apoya la revisión de RN-22). Debe devolver cero filas.
+-- SELECT h1.estudiante, h1.periodo_codigo, h1.dia,
+--        h1.id_grupo AS grupo_a, h1.hora_inicio AS ini_a, h1.hora_fin AS fin_a,
+--        h2.id_grupo AS grupo_b, h2.hora_inicio AS ini_b, h2.hora_fin AS fin_b
+-- FROM vw_horario_estudiante h1
+-- JOIN vw_horario_estudiante h2
+--   ON h2.id_estudiante = h1.id_estudiante
+--  AND h2.periodo_codigo = h1.periodo_codigo
+--  AND h2.dia_semana = h1.dia_semana
+--  AND h2.id_horario > h1.id_horario
+--  AND h1.hora_inicio < h2.hora_fin
+--  AND h2.hora_inicio < h1.hora_fin
+-- ORDER BY h1.estudiante, h1.periodo_codigo, h1.dia_semana;
