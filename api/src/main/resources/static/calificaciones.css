@@ -1,0 +1,75 @@
+/* =====================================================================
+   SGA Reformado - Calificaciones y definitiva (Frente B, commit 23)
+   Solo estilos nuevos; reutiliza las variables y clases de styles.css.
+   ===================================================================== */
+
+/* Cuadricula del formulario de calificaciones: campos que fluyen y se apilan en movil. */
+.cal-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    align-items: flex-end;
+}
+
+/* Control para alternar el modo de la definitiva (por grupo / por estudiante). */
+.cal-modo {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+/* Boton de modo no activo: borde sobrio; el activo reutiliza .btn--primario. */
+.cal-modo .btn[aria-pressed="false"] {
+    background-color: var(--color-crema);
+    color: var(--color-primario);
+    border-color: var(--color-borde);
+}
+
+/* Barra fina de porcentaje evaluado: relleno vinotinto sobre fondo crema. */
+.cal-barra {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 120px;
+}
+
+.cal-barra__pista {
+    flex: 1;
+    height: 8px;
+    background-color: var(--color-crema);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.cal-barra__relleno {
+    height: 100%;
+    background-color: var(--color-primario);
+    border-radius: 999px;
+}
+
+.cal-barra__valor {
+    font-size: 0.82rem;
+    color: var(--color-texto-suave);
+    white-space: nowrap;
+}
+
+/* Nota en curso (definitiva aun null): etiqueta sobria, no un cero. */
+.cal-encurso {
+    color: var(--color-texto-suave);
+    font-style: italic;
+}
+
+/* Aviso cuando el grupo no tiene esquema o inscritos calificables. */
+.cal-aviso {
+    color: var(--color-texto-suave);
+    font-size: 0.9rem;
+    margin: 0.4rem 0 0;
+}
+
+/* Toque navideno sobrio: estrella antes del titulo de las tarjetas de este modulo.
+   Solo visible con el decorado activo (body.tema-navidad); se oculta al apagarlo. */
+body.tema-navidad #vista-calificaciones .tarjeta h2::before {
+    content: "\2726 ";
+    color: var(--color-acento);
+}
