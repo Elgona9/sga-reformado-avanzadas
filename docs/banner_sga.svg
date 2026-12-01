@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="SGA Reformado - Sistema de Gestión Académica">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#80021A"/>
+      <stop offset="55%" stop-color="#640114"/>
+      <stop offset="100%" stop-color="#42010D"/>
+    </linearGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D64F60"/>
+      <stop offset="50%" stop-color="#F3E8D6"/>
+      <stop offset="100%" stop-color="#D64F60"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="82%" cy="35%" r="42%">
+      <stop offset="0%" stop-color="#D64F60" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#80021A" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Fondo principal -->
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="300" rx="18" fill="url(#glow)"/>
+
+  <!-- Patrón sutil de cuadrícula derecha -->
+  <g stroke="#F3E8D6" stroke-opacity="0.07" stroke-width="1">
+    <line x1="780" y1="0" x2="780" y2="300"/>
+    <line x1="860" y1="0" x2="860" y2="300"/>
+    <line x1="940" y1="0" x2="940" y2="300"/>
+    <line x1="1020" y1="0" x2="1020" y2="300"/>
+    <line x1="1100" y1="0" x2="1100" y2="300"/>
+    <line x1="740" y1="75" x2="1200" y2="75"/>
+    <line x1="740" y1="150" x2="1200" y2="150"/>
+    <line x1="740" y1="225" x2="1200" y2="225"/>
+  </g>
+
+  <!-- Etiqueta superior -->
+  <rect x="64" y="42" width="490" height="30" rx="15" fill="#FFF9F1" fill-opacity="0.12" stroke="#F3E8D6" stroke-opacity="0.35"/>
+  <text x="84" y="62" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" letter-spacing="1.2" fill="#F3E8D6">
+    UNIVERSIDAD DISTRITAL FRANCISCO JOSÉ DE CALDAS · GRUPO 82
+  </text>
+
+  <!-- Título principal -->
+  <text x="64" y="138" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="56" font-weight="800" fill="#FFF9F1">
+    SGA Reformado
+  </text>
+
+  <!-- Subtítulo -->
+  <text x="64" y="176" font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="20" font-weight="400" fill="#F3E8D6">
+    Sistema de Gestión Académica · PostgreSQL · Spring Boot · JdbcTemplate
+  </text>
+
+  <!-- Chips de métricas -->
+  <g font-family="Segoe UI, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">
+    <rect x="64" y="208" width="112" height="32" rx="8" fill="#FFF9F1" fill-opacity="0.14" stroke="#F3E8D6" stroke-opacity="0.35"/>
+    <text x="120" y="229" text-anchor="middle" fill="#FFF9F1">18 Tablas</text>
+
+    <rect x="188" y="208" width="118" height="32" rx="8" fill="#FFF9F1" fill-opacity="0.14" stroke="#F3E8D6" stroke-opacity="0.35"/>
+    <text x="247" y="229" text-anchor="middle" fill="#FFF9F1">21 Triggers</text>
+
+    <rect x="318" y="208" width="102" height="32" rx="8" fill="#FFF9F1" fill-opacity="0.14" stroke="#F3E8D6" stroke-opacity="0.35"/>
+    <text x="369" y="229" text-anchor="middle" fill="#FFF9F1">4 Vistas</text>
+
+    <rect x="432" y="208" width="104" height="32" rx="8" fill="#FFF9F1" fill-opacity="0.14" stroke="#F3E8D6" stroke-opacity="0.35"/>
+    <text x="484" y="229" text-anchor="middle" fill="#FFF9F1">7 Índices</text>
+
+    <rect x="548" y="208" width="136" height="32" rx="8" fill="#D64F60"/>
+    <text x="616" y="229" text-anchor="middle" fill="#FFF9F1">API REST + UI</text>
+  </g>
+
+  <!-- Ilustración vectorial derecha: cilindro de base de datos y nodos -->
+  <g transform="translate(880, 56)">
+    <!-- Conexiones -->
+    <line x1="120" y1="95" x2="215" y2="38" stroke="#F3E8D6" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="120" y1="95" x2="225" y2="105" stroke="#F3E8D6" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="120" y1="95" x2="205" y2="168" stroke="#F3E8D6" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4"/>
+
+    <!-- Nodos satelitales -->
+    <circle cx="215" cy="38" r="14" fill="#D64F60" stroke="#FFF9F1" stroke-width="2"/>
+    <circle cx="225" cy="105" r="11" fill="#F3E8D6"/>
+    <circle cx="205" cy="168" r="14" fill="#D64F60" stroke="#FFF9F1" stroke-width="2"/>
+
+    <!-- Cilindro PostgreSQL estilizado -->
+    <ellipse cx="95" cy="48" rx="68" ry="20" fill="#F3E8D6" fill-opacity="0.22" stroke="#FFF9F1" stroke-width="2.5"/>
+    <path d="M27,48 L27,146 A68,20 0 0,0 163,146 L163,48" fill="#FFF9F1" fill-opacity="0.10" stroke="#FFF9F1" stroke-width="2.5"/>
+    <path d="M27,82 A68,20 0 0,0 163,82" fill="none" stroke="#F3E8D6" stroke-opacity="0.7" stroke-width="2"/>
+    <path d="M27,114 A68,20 0 0,0 163,114" fill="none" stroke="#F3E8D6" stroke-opacity="0.7" stroke-width="2"/>
+
+    <!-- Destellos sutiles -->
+    <text x="-20" y="34" fill="#F3E8D6" fill-opacity="0.8" font-size="18">✦</text>
+    <text x="235" y="152" fill="#F3E8D6" fill-opacity="0.7" font-size="14">✦</text>
+    <text x="155" y="18" fill="#D64F60" font-size="16">✦</text>
+  </g>
+
+  <!-- Franja inferior de acento -->
+  <rect x="0" y="292" width="1200" height="8" rx="4" fill="url(#accentBar)"/>
+</svg>

@@ -1,156 +1,210 @@
-# SGA Reformado · Sistema de Gestión Académica
+<div align="center">
 
-![Java](https://img.shields.io/badge/Java-17%2B-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-JdbcTemplate-6DB33F?logo=springboot&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-336791?logo=postgresql&logoColor=white)
-![Curso](https://img.shields.io/badge/Bases_de_Datos_Avanzadas-Grupo_82-1F3864)
+<img src="docs\banner_sga.svg" alt="SGA Reformado" width="100%" />
 
-API REST y base de datos relacional para la gestión académica de la Universidad Distrital Francisco José de Caldas: grupos, inscripciones y calificaciones, con las reglas de negocio aplicadas dentro de la propia base de datos.
+<h1>SGA Reformado</h1>
 
-> Proyecto final de **Bases de Datos Avanzadas** · Ingeniería de Sistemas · Universidad Distrital Francisco José de Caldas · Docente: René Alejandro Lobo Quintero
+<h3>Sistema de Gestión Académica con reglas de negocio aplicadas dentro de PostgreSQL</h3>
 
-## Contenido
+<p>
+  <strong>Universidad Distrital Francisco José de Caldas</strong> · Ingeniería de Sistemas<br/>
+  Bases de Datos Avanzadas · Docente: René Alejandro Lobo Quintero · 2026-3
+</p>
 
-1. [Descripción del sistema](#descripción-del-sistema)
-2. [Requerimientos funcionales](#requerimientos-funcionales)
-3. [Arquitectura](#arquitectura)
-4. [Diagrama ER](#diagrama-er)
-5. [Lógica en la base de datos](#lógica-en-la-base-de-datos)
-6. [Instalación y configuración](#instalación-y-configuración)
-7. [Endpoints principales](#endpoints-principales)
-8. [Caso de uso principal: inscripción](#caso-de-uso-principal-inscripción)
-9. [Estructura del repositorio](#estructura-del-repositorio)
-10. [Integrantes del grupo](#integrantes-del-grupo)
+<p>
+  <a href="#descripción-del-sistema">Descripción</a> ·
+  <a href="#requerimientos-funcionales">Funcionalidades</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
+  <a href="#diagrama-er">Diagrama ER</a> ·
+  <a href="#instalación-y-configuración">Instalación</a> ·
+  <a href="#endpoints-principales">Endpoints</a> ·
+  <a href="#integrantes-del-grupo">Integrantes</a>
+</p>
+
+</div>
+
+---
+
+<div align="center">
+
+| 🗄️ Tablas | ⚡ Triggers | ⚙️ Rutinas SQL | 👁️ Vistas | 🚀 Índices | 🌐 Endpoints |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **18** | **21** | **5** | **4** | **7** | **26** |
+
+</div>
+
+---
 
 ## Descripción del sistema
 
-Hoy la comunidad académica de la Universidad Distrital (estudiantes, docentes, decanos y personal administrativo) gestiona inscripciones, horarios y notas en el sistema Cóndor, que se queda corto en rendimiento y concurrencia cuando miles de personas se inscriben al tiempo. El SGA reformado rediseña esa base de datos en PostgreSQL y la expone mediante una API REST con una interfaz web.
+La comunidad académica de la Universidad Distrital (estudiantes, docentes, decanos y personal administrativo) gestiona inscripciones, horarios y notas en el sistema Cóndor, que presenta cuellos de botella de rendimiento y concurrencia durante los periodos de inscripción masiva. **SGA Reformado** rediseña ese modelo de datos en **PostgreSQL** y lo expone mediante una **API REST en Spring Boot** (con `JdbcTemplate`, SQL escrito a mano y sin ORM) acompañada de una **interfaz web** servida por la misma API.
 
-Lo que lo distingue es que **la base de datos se defiende sola**: cupos, traslapes de horario, estados de los grupos y auditoría se validan con restricciones, procedimientos almacenados y triggers, de modo que ninguna petición (ni la API, ni pgAdmin) puede dejar los datos en un estado inconsistente.
+> [!IMPORTANT]
+> **La base de datos se defiende sola:** cupos máximos, traslapes de horario (estudiante, docente y espacio físico), ventanas de inscripción, integridad de roles y auditoría inmutable se garantizan con restricciones, procedimientos almacenados y triggers en PostgreSQL. Ninguna operación —venga desde la API o desde pgAdmin— puede dejar datos inconsistentes.
 
-| Rol | Qué hace en el sistema |
-|---|---|
-| Estudiante | Se inscribe y retira de grupos, consulta su horario y sus notas definitivas |
-| Docente | Consulta sus grupos, registra y corrige calificaciones, define el esquema de evaluación |
-| Decano | Crea grupos y consulta reportes de rendimiento de su facultad |
-| Administrador | Gestiona usuarios y catálogos, consulta la bitácora de auditoría |
+| Rol | Responsabilidades dentro del sistema |
+| :--- | :--- |
+| **Estudiante** | Se inscribe y retira de grupos, consulta su horario personal y revisa sus calificaciones |
+| **Docente** | Consulta sus grupos, registra, modifica y elimina calificaciones con auditoría automática |
+| **Decano** | Crea grupos con sus horarios y supervisa la oferta académica y el rendimiento de su facultad |
+| **Administrador** | Gestiona catálogos (asignaturas, estudiantes, docentes) y audita la bitácora del sistema |
+
+---
 
 ## Requerimientos funcionales
 
-Funcionalidades implementadas:
+| # | Funcionalidad | Mecanismo en PostgreSQL / API |
+| :---: | :--- | :--- |
+| **1** | Inscribirse en un grupo con cupo disponible | Procedimiento `pr_inscribir_estudiante` en una sola transacción (`POST /api/inscripciones`) |
+| **2** | Retirar una inscripción y reinscribirse | Cambio de estado a `Retirado` (`PUT /api/inscripciones/{id}/retirar`) y borrado controlado |
+| **3** | Consultar el horario personal del estudiante | Vista `vw_horario_estudiante` (`GET /api/estudiantes/{idEstudiante}/horario`) |
+| **4** | Crear un grupo con sus horarios (todo o nada) | Procedimiento `pr_crear_grupo` (`POST /api/grupos`) |
+| **5** | Registrar, modificar y eliminar calificaciones con auditoría | CRUD `/api/calificaciones` + `set_config('app.id_usuario', ...)` + trigger `AFTER` en `bitacora` |
+| **6** | Calcular la nota definitiva ponderada por inscripción | Vista `vw_definitiva_inscripcion` + `esquema_evaluacion` |
+| **7** | Reporte de rendimiento por asignatura y periodo | Función almacenada `fn_reporte_rendimiento_asignatura` |
+| **8** | Iniciar sesión y registrar el último acceso | Función `fn_autenticar_usuario` con `bcrypt` (`POST /api/auth/login`) |
+| **9** | Grupos con más inscritos que el promedio de su periodo | Subconsulta correlacionada (`GET /api/grupos/mas-inscritos-que-el-promedio`) |
+| **10** | Consultar la bitácora de auditoría con filtros | Consulta dinámica sobre `bitacora` (`GET /api/bitacora`), protegida por trigger inmutable |
+| **11** | CRUD completo de catálogos y entidades principales | Endpoints REST con códigos `200`, `201`, `204`, `400`, `404` y `409` |
 
-| # | Funcionalidad | Cómo se resuelve |
-|---|---|---|
-| 1 | Inscribirse en un grupo con cupo disponible | Procedimiento `pr_inscribir_estudiante` en una sola transacción |
-| 2 | Retirar una inscripción y reinscribirse | Cambio de estado de la inscripción |
-| 3 | Consultar el horario personal | Vista `vw_horario_estudiante` |
-| 4 | Crear un grupo con sus horarios | Procedimiento `pr_crear_grupo` (todo o nada) |
-| 5 | Registrar, modificar y eliminar calificaciones con auditoría | Trigger `AFTER` que escribe en la bitácora |
-| 6 | Ver la nota definitiva ponderada por estudiante | Vista `vw_definitiva_inscripcion` + esquema de evaluación por grupo |
-| 7 | Reporte de rendimiento de una asignatura (promedio, aprobados, reprobados) | Función `fn_reporte_rendimiento_asignatura` |
-| 8 | Iniciar sesión y registrar el último acceso | Función `fn_autenticar_usuario` (contraseñas con hash bcrypt) |
-| 9 | Grupos con más inscritos que el promedio de su periodo | Consulta con subconsulta correlacionada |
-| 10 | Consultar la bitácora de auditoría con filtros | Consulta sobre `bitacora` (inmutable por trigger) |
-| 11 | CRUD de asignaturas, estudiantes, docentes, grupos, calificaciones e inscripciones | Endpoints REST con códigos 200, 201, 204, 404 y 409 |
+---
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-    UI["Interfaz web<br/>HTML + JavaScript"] -->|HTTP + JSON| API["API REST<br/>Spring Boot + JdbcTemplate"]
-    API -->|"CALL / SELECT<br/>(@Transactional)"| DB[("PostgreSQL")]
+    UI["🖥️ Interfaz web<br/>HTML5 + CSS3 + JS (fetch)"] -->|"HTTP + JSON"| API["☕ API REST<br/>Spring Boot + JdbcTemplate"]
+    API -->|"CALL / SELECT<br/>(@Transactional)"| DB[("🐘 PostgreSQL 16")]
     subgraph DB_LOGIC ["Lógica dentro de la base de datos"]
         direction TB
-        P["Procedimientos y funciones"]
-        T["Triggers"]
-        V["Vistas e índices"]
+        P["⚙️ 5 Procedimientos y funciones"]
+        T["⚡ 21 Triggers BEFORE / AFTER"]
+        V["👁️ 4 Vistas · 🚀 7 Índices"]
     end
     DB --- DB_LOGIC
+
+    style UI fill:#FFF9F1,stroke:#80021A,stroke-width:2px,color:#2D1A1E
+    style API fill:#F3E8D6,stroke:#80021A,stroke-width:2px,color:#2D1A1E
+    style DB fill:#80021A,stroke:#42010D,stroke-width:2px,color:#FFF9F1
+    style DB_LOGIC fill:#FFF9F1,stroke:#D64F60,stroke-width:2px,color:#2D1A1E
 ```
 
-- La **interfaz** solo habla con la API; nunca con la base de datos.
-- La **API** traduce HTTP a SQL: `RAISE EXCEPTION` de la base se convierte en `400` con el mensaje original, y las violaciones de restricción (`23xxx`) en `409`.
-- La **base de datos** concentra las reglas de negocio, por lo que se cumplen sin importar quién escriba los datos.
+- **Interfaz web** (`api/src/main/resources/static/`): consume únicamente la API REST mediante `fetch` y muestra los mensajes de error devueltos por el servidor; nunca se conecta directamente a PostgreSQL.
+- **API REST** (`co.edu.udistrital.sga`): utiliza `JdbcTemplate` con SQL explícito y un manejador global (`ManejadorErrores`) que traduce `RAISE EXCEPTION` (`SQLState P0001`) a `400 Bad Request` y violaciones de restricción (`SQLState 23xxx`) a `409 Conflict`.
+- **PostgreSQL**: concentra las reglas de negocio, el control de concurrencia y la auditoría.
+
+---
 
 ## Diagrama ER
 
-18 tablas, con llaves primarias (PK), llaves foráneas (FK) y cardinalidades en cada relación. El diagrama se generó desde el catálogo de PostgreSQL, así que coincide con `sql/01_create.sql`.
+El modelo está compuesto por **18 tablas** con llaves primarias (`PK`), llaves foráneas (`FK`) y restricciones de integridad que coinciden exactamente con `sql/01_create.sql`.
 
-![Diagrama ER completo](docs/er-completo.png)
+<div align="center">
+  <img src="docs/er-completo.png" alt="Diagrama ER completo del SGA Reformado (18 tablas)" width="100%" />
+  <br/>
 
-Vistas de detalle: [usuarios, perfiles y estructura institucional](docs/er-detalle-usuarios.png) · [grupos, inscripciones y calificaciones](docs/er-detalle-grupos.png).
+  <em>Diagrama Entidad-Relación completo (18 tablas) generado directamente desde el catálogo de PostgreSQL.</em>
+</div>
 
-| Área | Tablas |
-|---|---|
-| Usuarios y perfiles | `rol`, `usuario`, `estudiante`, `docente`, `decano` |
-| Estructura institucional | `facultad`, `programa`, `departamento`, `asignatura`, `periodo`, `espacio_fisico` |
-| Oferta académica | `grupo`, `horario_grupo`, `esquema_evaluacion` |
-| Inscripción y notas | `inscripcion`, `tipo_evaluacion`, `calificacion` |
-| Auditoría | `bitacora` |
+<br/>
 
-Decisiones de diseño que vale la pena conocer:
+### Vistas detalladas por módulo
 
-- El número de documento se guarda **cifrado** (`pgp_sym_encrypt`) y, aparte, como **HMAC** para poder exigir unicidad. La contraseña se guarda con **bcrypt**.
-- `inscripcion` es la tabla de la relación N:M entre estudiante y grupo y guarda su propio estado (`Inscrito`, `Retirado`, `EnEspera`).
-- La nota definitiva se calcula con porcentajes por grupo (`esquema_evaluacion`): Σ nota × porcentaje / 100.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>Usuarios, perfiles y estructura institucional</strong><br/><br/>
+      <a href="docs/er-detalle-usuarios.png">
+        <img src="docs/er-detalle-usuarios.png" alt="Detalle ER: usuarios, perfiles y estructura institucional" width="100%" />
+      </a>
+    </td>
+    <td align="center" width="50%">
+      <strong>Grupos, horarios, inscripciones y calificaciones</strong><br/><br/>
+      <a href="docs/er-detalle-grupos.png">
+        <img src="docs/er-detalle-grupos.png" alt="Detalle ER: grupos, inscripciones y calificaciones" width="100%" />
+      </a>
+    </td>
+  </tr>
+</table>
+
+| Área funcional | Tablas incluidas |
+| :--- | :--- |
+| **Usuarios y perfiles** | `rol`, `usuario`, `estudiante`, `docente`, `decano` |
+| **Estructura institucional** | `facultad`, `programa`, `departamento`, `asignatura`, `periodo`, `espacio_fisico` |
+| **Oferta académica** | `grupo`, `horario_grupo`, `esquema_evaluacion` |
+| **Inscripción y notas** | `inscripcion`, `tipo_evaluacion`, `calificacion` |
+| **Auditoría** | `bitacora` |
+
+> [!NOTE]
+> **Decisiones de seguridad y modelado:**
+> - El documento de identidad se guarda **cifrado** (`pgp_sym_encrypt`) y como **HMAC-SHA256** para garantizar unicidad sin exponer el número en texto plano; las contraseñas usan **bcrypt** (`pgcrypto`).
+> - `inscripcion` resuelve la relación N:M entre `estudiante` y `grupo` manteniendo su propio estado (`Inscrito`, `Retirado`, `EnEspera`).
+> - La nota definitiva se pondera según `esquema_evaluacion` propio de cada grupo (los porcentajes deben sumar `100`).
+
+---
 
 ## Lógica en la base de datos
 
-Todo el código SQL está comentado: propósito, cuándo se ejecuta y qué hace cada bloque.
+Todos los scripts SQL en `sql/` incluyen comentarios en español explicando propósito, momento de ejecución y comportamiento de cada bloque.
 
-**Procedimientos y funciones** (`sql/03_procedimientos_triggers.sql`)
+### Procedimientos y funciones (`sql/03_procedimientos_triggers.sql`)
 
-| Objeto | Qué hace |
-|---|---|
-| `pr_inscribir_estudiante(estudiante, grupo)` | Inscribe validando estado del grupo, fechas, duplicados, cupo y traslapes; bloquea el grupo para evitar sobrecupo |
-| `pr_crear_grupo(...)` | Crea el grupo y sus horarios; si un horario choca con el docente o el espacio, no queda nada |
-| `pr_definir_esquema_evaluacion(docente, grupo, esquema)` | Define los porcentajes de evaluación de un grupo (deben sumar 100) |
-| `fn_autenticar_usuario(usuario, contraseña)` | Valida credenciales y actualiza el último acceso |
-| `fn_reporte_rendimiento_asignatura(docente, asignatura, periodo)` | Promedio, aprobados y reprobados por periodo |
+| Objeto | Tipo | Qué hace |
+| :--- | :---: | :--- |
+| `pr_inscribir_estudiante(p_id_estudiante, p_id_grupo)` | Procedimiento | Valida estado, fechas, duplicados, cupo y traslapes; bloquea filas con `FOR UPDATE` para evitar sobrecupo |
+| `pr_crear_grupo(...)` | Procedimiento | Crea el grupo y sus horarios en una sola transacción; si algún horario choca, revierte todo |
+| `pr_definir_esquema_evaluacion(p_id_docente, p_id_grupo, p_esquema)` | Procedimiento | Define los porcentajes de evaluación del grupo verificando que sumen 100 |
+| `fn_autenticar_usuario(p_nombre_usuario, p_contrasena)` | Función | Valida credenciales con `crypt`, exige estado `Activo` y actualiza `ultimo_acceso` |
+| `fn_reporte_rendimiento_asignatura(p_id_docente, p_id_asignatura, p_id_periodo)` | Función | Devuelve estudiantes, promedio, aprobados, reprobados y tasa de aprobación por periodo |
 
-**Triggers** (21 en total; los principales)
+<details>
+<summary><strong>Ver los triggers principales (21 en total en <code>sql/03_procedimientos_triggers.sql</code>)</strong></summary>
+
+<br/>
 
 | Momento | Trigger | Regla que protege |
-|---|---|---|
-| `BEFORE` | `trg_insc_rn21_cupo` | Los inscritos nunca superan el cupo del grupo |
-| `BEFORE` | `trg_insc_rn22_traslape` | Un estudiante no puede tener dos grupos con horarios cruzados |
-| `BEFORE` | `trg_insc_rn19_grupo_abierto`, `trg_insc_rn20_fecha` | Solo se inscribe en grupos abiertos y dentro de la ventana de fechas |
-| `BEFORE` | `trg_horario_rn15_docente`, `trg_horario_rn16_espacio` | Sin traslapes de docente ni de espacio físico |
-| `BEFORE` | `trg_calificacion_rn24_inscrito`, `trg_calificacion_rn31_esquema` | Solo se califican inscripciones vigentes y tipos que están en el esquema del grupo |
-| `AFTER` | `trg_calificacion_rn26_auditoria` | Toda nota creada, modificada o eliminada queda en la bitácora con el dato anterior y el nuevo |
-| `AFTER` | `trg_grupo_auditoria_estado` | Cada cambio de estado de un grupo queda en la bitácora |
-| `BEFORE` | `trg_bitacora_rn27_inmutable` | La bitácora no se puede modificar, borrar ni vaciar |
+| :---: | :--- | :--- |
+| `BEFORE` | `trg_estudiante_rn06_rol`, `trg_docente_rn07_rol` | Exigen que el usuario asociado tenga rol `Estudiante` o `Docente` |
+| `BEFORE` | `trg_insc_rn21_cupo` | Impide superar `cupo_maximo` del grupo |
+| `BEFORE` | `trg_insc_rn22_traslape` | Impide que un estudiante inscriba dos grupos con horarios cruzados |
+| `BEFORE` | `trg_insc_rn19_grupo_abierto`, `trg_insc_rn20_fecha` | Solo permite inscribir en grupos `Abierto` y dentro de la ventana de fechas |
+| `BEFORE` | `trg_horario_rn15_docente`, `trg_horario_rn16_espacio` | Evita traslapes de horario del mismo docente o del mismo espacio físico |
+| `BEFORE` | `trg_calificacion_rn24_inscrito`, `trg_calificacion_rn31_esquema` | Solo permite calificar inscripciones activas y tipos presentes en el esquema |
+| `AFTER` | `trg_calificacion_rn26_auditoria` | Registra en `bitacora` toda creación, modificación o eliminación de notas |
+| `AFTER` | `trg_grupo_auditoria_estado` | Registra en `bitacora` cada cambio de estado de un grupo |
+| `BEFORE` | `trg_bitacora_rn27_inmutable` | Impide `UPDATE`, `DELETE` o `TRUNCATE` sobre `bitacora` |
 
-**Vistas:** `vw_definitiva_inscripcion` (nota definitiva y avance de evaluación por inscripción) y `vw_horario_estudiante` (horario personal con los JOIN de grupo, asignatura, espacio y horario).
+</details>
 
-**Índices** (`sql/05_indices.sql`), cada uno con su justificación en comentarios:
+### Vistas (`sql/04_vistas.sql`) e Índices (`sql/05_indices.sql`)
 
-- `ix_inscripcion_grupo (id_grupo, estado)`: el conteo de inscritos por grupo se ejecuta en cada inscripción para validar el cupo.
-- `ix_calificacion_insc (id_inscripcion)`: consulta de notas y cálculo de definitivas por inscripción.
-- `ix_grupo_docente_periodo (id_docente, id_periodo)`: validación de traslapes y listado de grupos de un docente.
+| Recurso | Nombres y propósito |
+| :--- | :--- |
+| **4 Vistas** | `vw_definitiva_inscripcion` (nota definitiva ponderada), `vw_cupos_grupo` (ocupación y vigencia por grupo), `vw_horario_grupo` (horario completo por grupo), `vw_horario_estudiante` (horario personal del estudiante) |
+| **7 Índices** | `ix_inscripcion_grupo` (conteo de cupos), `ix_grupo_docente_periodo` y `ix_grupo_espacio_periodo` (traslapes), `ix_estudiante_programa` y `ix_esquema_tipo` (joins frecuentes), `ix_bitacora_usuario` e `ix_bitacora_entidad` (filtros de auditoría) |
+
+---
 
 ## Instalación y configuración
 
-### Requisitos
+### Requisitos previos
 
-| Herramienta | Versión |
-|---|---|
-| JDK | 17 o superior |
-| PostgreSQL | 14 o superior (probado en 16) |
-| Git | cualquiera reciente |
-
-La base de datos necesita la extensión `pgcrypto`, que viene con PostgreSQL; la crea el script `01_create.sql` (el usuario de la base debe poder crear extensiones).
+| Herramienta | Versión recomendada |
+| :--- | :--- |
+| **JDK** | 17 o superior |
+| **PostgreSQL** | 14 o superior (probado en 16) con extensión `pgcrypto` |
+| **Git** | Cualquier versión reciente |
 
 ### 1. Clonar el repositorio
 
 ```bash
-git clone <URL-DEL-REPOSITORIO>
-cd <carpeta-del-repositorio>
+git clone https://github.com/Elgona9/sga-reformado-avanzadas.git
+cd sga-reformado-avanzadas
 ```
 
-### 2. Crear la base de datos y ejecutar los scripts
+### 2. Crear la base de datos y ejecutar los scripts en orden
 
-Los scripts se ejecutan **en orden** sobre una base vacía. Cada uno corre sin errores:
+Sobre una base de datos vacía, ejecuta los scripts en este orden exacto (también puedes correrlos desde **pgAdmin · Query Tool**):
 
 ```bash
 createdb sga
@@ -161,26 +215,33 @@ psql -d sga -v ON_ERROR_STOP=1 -f sql/04_vistas.sql
 psql -d sga -v ON_ERROR_STOP=1 -f sql/05_indices.sql
 ```
 
-También pueden abrirse en pgAdmin (Query Tool) y ejecutarse uno por uno, en el mismo orden.
+| Orden | Script | Contenido |
+| :---: | :--- | :--- |
+| 1 | `sql/01_create.sql` | 18 tablas, llaves primarias, llaves foráneas y restricciones (`CHECK`, `NOT NULL`, `UNIQUE`) |
+| 2 | `sql/02_datos.sql` | Datos de prueba: 40 usuarios, 17 grupos, 244 inscripciones y 784 calificaciones |
+| 3 | `sql/03_procedimientos_triggers.sql` | Procedimientos almacenados, funciones y 21 triggers |
+| 4 | `sql/04_vistas.sql` | Las 4 vistas del sistema |
+| 5 | `sql/05_indices.sql` | Los 7 índices justificados en comentarios |
+| *(Opcional)* | `sql/06_pruebas.sql` | Pruebas automatizadas de restricciones, casos de uso, triggers y rollback |
 
-| Script | Contenido |
-|---|---|
-| `01_create.sql` | Tablas, llaves foráneas y restricciones (`CHECK`, `NOT NULL`, `UNIQUE`) |
-| `02_datos.sql` | Datos de prueba: 40 usuarios, 17 grupos, 244 inscripciones y 784 calificaciones |
-| `03_procedimientos_triggers.sql` | Procedimientos, funciones y triggers |
-| `04_vistas.sql` | Vistas usadas por la API |
-| `05_indices.sql` | Índices con su justificación |
-| `06_pruebas.sql` | Pruebas de restricciones, casos de uso y triggers (no es necesario para ejecutar el sistema) |
+> [!TIP]
+> Los grupos **14 a 17** se cargan con fechas de inscripción relativas a `CURRENT_DATE`, así que puedes probar inscripciones en vivo el mismo día que ejecutes `02_datos.sql`.
 
-> Los grupos 14 a 17 quedan abiertos con una ventana de inscripción relativa a la fecha en que se ejecuta `02_datos.sql`, para poder probar inscripciones el mismo día.
+### 3. Configurar la conexión a PostgreSQL
 
-### 3. Configurar la conexión
+Copia el archivo de ejemplo y agrega tus credenciales locales (`application.properties` está en `.gitignore` y nunca se sube):
 
-Copia el archivo de ejemplo y ajusta tus credenciales (el archivo real está en `.gitignore`):
-
-```bash
-cp api/src/main/resources/application-example.properties api/src/main/resources/application.properties
+**Windows (PowerShell):**
+```powershell
+Copy-Item api/src/main/resources/application.example.properties api/src/main/resources/application.properties
 ```
+
+**Linux / macOS:**
+```bash
+cp api/src/main/resources/application.example.properties api/src/main/resources/application.properties
+```
+
+Edita `api/src/main/resources/application.properties`:
 
 ```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/sga
@@ -189,90 +250,120 @@ spring.datasource.password=TU_CONTRASEÑA
 server.port=8080
 ```
 
-### 4. Arrancar la API y la interfaz
+### 4. Arrancar la API y abrir la interfaz web
 
-```bash
+**Windows (PowerShell):**
+```powershell
 cd api
-./mvnw spring-boot:run        # en Windows: mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
-Cuando aparezca `Tomcat started on port 8080`, abre **http://localhost:8080**: la API y la interfaz se sirven desde el mismo proceso.
+**Linux / macOS:**
+```bash
+cd api
+./mvnw spring-boot:run
+```
+
+Cuando aparezca `Tomcat started on port 8080`, abre **`http://localhost:8080`** en tu navegador. La API REST y la interfaz web se sirven desde el mismo servidor.
 
 ### Usuarios de prueba
 
-Todos usan la contraseña `Sga2026*`.
+Todos los usuarios precargados comparten la contraseña **`Sga2026*`**:
 
-| Usuario | Rol |
-|---|---|
-| `mcardenas` | Administrador General |
-| `acuervo` | Decano de Ingeniería |
-| `gsandoval` | Docente |
-| `cmontoya` | Estudiante |
+| Usuario | Contraseña | Rol |
+| :--- | :--- | :--- |
+| `mcardenas` | `Sga2026*` | Administrador General |
+| `acuervo` | `Sga2026*` | Decano de Ingeniería |
+| `gsandoval` | `Sga2026*` | Docente |
+| `cmontoya` | `Sga2026*` | Estudiante |
+
+---
 
 ## Endpoints principales
 
-Convención de respuestas: `200` consulta o actualización, `201` creación, `204` borrado, `400` error de negocio (mensaje del `RAISE EXCEPTION`), `404` el recurso no existe, `409` violación de restricción (`UNIQUE`, llave foránea, `CHECK`).
+**Convención de respuestas HTTP:** `200` consulta/actualización · `201` creación · `204` eliminación · `400` validación o `RAISE EXCEPTION` (`P0001`) · `404` no existe · `409` violación de restricción (`UNIQUE`, `FK`, `CHECK`, `23xxx`). Todos los errores responden con `{"error": "mensaje"}`.
 
-<!-- Verificar esta tabla contra los controladores antes de entregar -->
+### Salud y Autenticación
 
-| Método | URL | Descripción |
-|---|---|---|
-| `POST` | `/api/auth/login` | Inicia sesión (`fn_autenticar_usuario`) |
-| `GET` | `/api/asignaturas` | Lista las asignaturas |
-| `GET` | `/api/asignaturas/{id}` | Consulta una asignatura |
-| `POST` | `/api/asignaturas` | Crea una asignatura |
-| `PUT` | `/api/asignaturas/{id}` | Actualiza una asignatura |
-| `DELETE` | `/api/asignaturas/{id}` | Elimina una asignatura |
-| `GET` `POST` `PUT` `DELETE` | `/api/estudiantes`, `/api/docentes` | CRUD de estudiantes y de docentes |
-| `GET` `PUT` `DELETE` | `/api/grupos`, `/api/grupos/{id}` | Lista, consulta, actualiza y elimina grupos con sus horarios |
-| `POST` | `/api/grupos` | Crea un grupo con sus horarios (`pr_crear_grupo`) |
-| `POST` | `/api/inscripciones` | **Caso principal.** Inscribe a un estudiante en un grupo (`pr_inscribir_estudiante`) |
-| `DELETE` | `/api/inscripciones/{id}` | Retira una inscripción |
-| `GET` | `/api/estudiantes/{id}/horario` | Horario personal (vista `vw_horario_estudiante`) |
-| `GET` | `/api/estudiantes/{id}/definitivas` | Notas definitivas ponderadas (vista `vw_definitiva_inscripcion`) |
-| `GET` `POST` `PUT` `DELETE` | `/api/calificaciones`, `/api/calificaciones/{id}` | CRUD de calificaciones; dispara el trigger de auditoría |
-| `GET` | `/api/reportes/rendimiento?docente=&asignatura=` | Reporte de rendimiento (`fn_reporte_rendimiento_asignatura`) |
-| `GET` | `/api/grupos/mas-inscritos-que-el-promedio` | Grupos con más inscritos que el promedio de su periodo (subconsulta) |
-| `GET` | `/api/bitacora?usuario=&accion=&desde=&hasta=` | Bitácora de auditoría con filtros |
+| Método | Endpoint | Descripción |
+| :---: | :--- | :--- |
+| `GET` | `/api/salud` | Verifica que la API está activa y conectada a PostgreSQL |
+| `POST` | `/api/auth/login` | Autentica usuario y actualiza último acceso (`fn_autenticar_usuario`) |
+
+### Catálogos (Asignaturas, Estudiantes y Docentes)
+
+| Método | Endpoint | Descripción |
+| :---: | :--- | :--- |
+| `GET` <br/> `POST` | `/api/asignaturas` | Lista o crea asignaturas (`200` / `201`) |
+| `GET` <br/> `PUT` <br/> `DELETE` | `/api/asignaturas/{id}` | Consulta, actualiza o elimina una asignatura (`409` si tiene grupos) |
+| `GET` <br/> `POST` | `/api/estudiantes` | Lista o crea estudiantes (transaccional `usuario` + `estudiante`) |
+| `GET` <br/> `PUT` <br/> `DELETE` | `/api/estudiantes/{id}` | Consulta, actualiza o elimina un estudiante |
+| `GET` | `/api/estudiantes/{idEstudiante}/horario` | Horario personal del estudiante (vista `vw_horario_estudiante`) |
+| `GET` <br/> `POST` | `/api/docentes` | Lista o crea docentes (transaccional `usuario` + `docente`) |
+| `GET` <br/> `PUT` <br/> `DELETE` | `/api/docentes/{id}` | Consulta, actualiza o elimina un docente |
+
+### Grupos, Inscripciones, Calificaciones y Auditoría
+
+| Método | Endpoint | Descripción |
+| :---: | :--- | :--- |
+| `GET` | `/api/grupos` | Lista grupos con cupos (`vw_cupos_grupo`); filtros `?idPeriodo=&idAsignatura=` |
+| `GET` | `/api/grupos/{id}` | Detalle de un grupo con sus horarios |
+| `POST` | `/api/grupos` | Crea un grupo con horarios mediante `pr_crear_grupo` (`201`) |
+| `PUT` | `/api/grupos/{id}` | Actualiza grupo y horarios; cabecera opcional `X-Usuario-Id` para auditoría |
+| `DELETE` | `/api/grupos/{id}` | Elimina un grupo (`204`, o `409` si tiene inscripciones) |
+| `GET` | `/api/grupos/mas-inscritos-que-el-promedio` | **Subconsulta correlacionada (R5)**; filtro opcional `?idPeriodo=` |
+| `GET` <br/> `POST` | `/api/inscripciones` | Lista inscripciones o ejecuta **`pr_inscribir_estudiante` (caso principal R8)** |
+| `GET` <br/> `DELETE` | `/api/inscripciones/{id}` | Consulta o elimina una inscripción |
+| `PUT` | `/api/inscripciones/{id}/retirar` | Retira una inscripción activa |
+| `GET` <br/> `POST` | `/api/calificaciones` | Lista o registra calificaciones (fija `app.id_usuario` para auditoría R4) |
+| `GET` <br/> `PUT` <br/> `DELETE` | `/api/calificaciones/{id}` | Consulta, modifica o elimina una calificación con auditoría en `bitacora` |
+| `GET` | `/api/bitacora` | Consulta la bitácora con filtros `?usuario=&accion=&desde=&hasta=` |
+
+---
 
 ## Caso de uso principal: inscripción
 
-`POST /api/inscripciones` ejecuta `CALL pr_inscribir_estudiante(?, ?)` dentro de una transacción (`@Transactional`): se inscribe todo o no queda nada.
+`POST /api/inscripciones` ejecuta `CALL pr_inscribir_estudiante(?, ?)` dentro de una única transacción (`@Transactional`). La evidencia detallada de diseño transaccional y pruebas de rollback se encuentra en [docs/seccion\_1\_4\_transacciones\_rollback.md](docs/seccion_1_4_transacciones_rollback.md).
 
-**Solicitud**
+```mermaid
+sequenceDiagram
+    actor Est as Estudiante (UI / Postman)
+    participant API as Spring Boot (@Transactional)
+    participant DB as PostgreSQL (pr_inscribir_estudiante)
 
-```http
-POST /api/inscripciones
-Content-Type: application/json
+    Est->>API: POST /api/inscripciones {"idEstudiante": 10, "idGrupo": 15}
+    API->>DB: BEGIN + CALL pr_inscribir_estudiante(10, 15)
+    DB->>DB: SELECT ... FROM grupo FOR UPDATE (evita sobrecupo)
+    DB->>DB: Valida estado, fechas, cupo y traslapes (triggers BEFORE)
+    alt Cupo disponible y sin traslapes
+        DB-->>API: COMMIT (inscripción registrada)
+        API-->>Est: 201 Created + JSON inscripción
+    else Error de negocio (ej. sin cupo o traslape)
+        DB-->>API: ROLLBACK + RAISE EXCEPTION (SQLState P0001)
+        API-->>Est: 400 Bad Request + {"error": "El grupo 15 no tiene cupo..."}
+    end
+```
 
+**Ejemplo de solicitud:**
+```json
 { "idEstudiante": 10, "idGrupo": 16 }
 ```
 
-**Respuesta de éxito** (`201 Created`): la inscripción creada.
-
-**Respuesta de error de negocio** (`400 Bad Request`): el mensaje de la base de datos llega sin modificar a la interfaz.
-
+**Ejemplo de rechazo por regla de negocio (`400 Bad Request`):**
 ```json
 { "error": "El grupo 15 (Redes de Computadores) no tiene cupo disponible: cupo máximo 3, inscritos 3" }
 ```
 
-<!-- Ajustar el formato del JSON de error al que devuelve ManejadorErrores -->
-
-**Cómo evita el sobrecupo**
-
-1. El procedimiento bloquea la fila del grupo (`SELECT … FOR UPDATE`): las inscripciones al mismo grupo se atienden de a una.
-2. Luego bloquea la fila del estudiante, siempre en ese orden, así que no hay interbloqueos.
-3. Con la fila bloqueada cuenta los inscritos, valida el cupo e inserta; los triggers `BEFORE` vuelven a validar (grupo abierto, fechas, cupo y traslape de horario).
-4. Cualquier error revierte todo, incluida la fila de bitácora.
-
-**Prueba de concurrencia:** 12 sesiones simultáneas sobre un grupo de cupo 3 dejan exactamente **3 inscritos** y 9 rechazos. Sin el bloqueo y los triggers, la misma prueba dejó 12 inscritos en un grupo de 3.
+---
 
 ## Estructura del repositorio
+
+<details>
+<summary><strong>Ver árbol de archivos del proyecto</strong></summary>
 
 ```text
 .
 ├── README.md
-├── CONTRIBUTING.md                 # reglas de commits y flujo de trabajo
 ├── sql/
 │   ├── 01_create.sql
 │   ├── 02_datos.sql
@@ -280,23 +371,34 @@ Content-Type: application/json
 │   ├── 04_vistas.sql
 │   ├── 05_indices.sql
 │   └── 06_pruebas.sql
-├── api/                            # Spring Boot + JdbcTemplate
+├── api/                                # Spring Boot + JdbcTemplate (Maven)
 │   └── src/main/
-│       ├── java/                   # controladores, repositorios, manejo de errores
+│       ├── java/co/edu/udistrital/sga/ # controller, repository, model, exception
 │       └── resources/
-│           ├── application-example.properties
-│           └── static/             # interfaz web (HTML + JavaScript)
-└── docs/                           # diagrama ER y documentación
+│           ├── application.example.properties
+│           └── static/                 # interfaz web (index.html, styles.css, app.js)
+└── docs/
+    ├── banner-sga.svg
+    ├── er-completo.png
+    ├── er-detalle-grupos.png
+    ├── er-detalle-usuarios.png
+    └── seccion_1_4_transacciones_rollback.md
 ```
+
+</details>
+
+---
 
 ## Integrantes del grupo
 
-<!-- Confirmar la asignación de frentes A y B -->
+| Integrante | Código | Rol | Frente de trabajo |
+| :--- | :---: | :---: | :--- |
+| **Anderson David Arenas Gutiérrez** | `20231020030` | Desarrollo | **A** · Inscripciones (caso principal), índices, vista de horario, pruebas y rollback |
+| **Andrés Felipe Ruiz Vasallo** | `20231020146` | Desarrollo | **B** · Grupos (`pr_crear_grupo`), calificaciones con auditoría, vistas y diagrama ER |
+| **David Zahid Riveros Hernández** | `20231020017` | Desarrollo | **C** · Proyecto base, catálogos (asignatura, estudiante, docente), login, subconsulta, bitácora, interfaz base y README |
 
-| Integrante | Código | Rol | Frente |
-|---|---|---|---|
-| Anderson David Arenas Gutierrez | 20231020030 | Desarrollo | A · Inscripciones (caso principal), índices y vista de horario |
-| Andrés Felipe Ruiz Vasallo | 20231020146 | Desarrollo | B · Grupos, calificaciones y vista de definitivas |
-| David Zahid Riveros Hernández | 20231020017 | Desarrollo | C · Base del proyecto, catálogos, autenticación, reportes e interfaz |
+---
 
-Universidad Distrital Francisco José de Caldas · Ingeniería de Sistemas · Bases de Datos Avanzadas · Grupo 82 · 2026
+<div align="center">
+  <sub>Universidad Distrital Francisco José de Caldas · Ingeniería de Sistemas · Bases de Datos Avanzadas · Grupo 82 · 2026</sub>
+</div>
