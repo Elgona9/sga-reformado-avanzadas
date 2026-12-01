@@ -29,6 +29,10 @@
             </div>
 
             <div class="encabezado__acciones">
+                <span id="sesion-info" class="sesion-info" hidden></span>
+                <button id="btn-cerrar-sesion" type="button" class="btn btn--borde" hidden>
+                    Cerrar sesión
+                </button>
                 <button id="btn-toggle-navidad" type="button" class="btn btn--secundario">
                     Decorado navideño: ON
                 </button>
@@ -49,6 +53,9 @@
         </button>
         <button type="button" class="tab" data-vista="vista-calificaciones">
             Calificaciones
+        </button>
+        <button type="button" class="tab" data-vista="vista-login">
+            Iniciar sesión
         </button>
     </nav>
 
@@ -367,6 +374,37 @@
                 </div>
             </div>
         </section>
+        <!-- ===============================================================
+             VISTA 4 (Frente C): Autenticación (POST /api/auth/login)
+             =============================================================== -->
+        <section id="vista-login" class="vista">
+            <div class="tarjeta">
+                <div class="tarjeta__cabecera">
+                    <div>
+                        <h2>Iniciar sesión</h2>
+                        <p class="texto-suave">Autentica contra PostgreSQL (<code>fn_autenticar_usuario</code> con bcrypt) y registra el último acceso.</p>
+                    </div>
+                </div>
+
+                <form id="form-login" class="filtros">
+                    <div class="campo campo--crecer">
+                        <label for="login-usuario">Nombre de usuario</label>
+                        <input id="login-usuario" type="text" placeholder="Ej. gsandoval, mcardenas, acuervo" autocomplete="username" required>
+                    </div>
+
+                    <div class="campo campo--crecer">
+                        <label for="login-contrasena">Contraseña</label>
+                        <input id="login-contrasena" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+                    </div>
+
+                    <div class="filtros__botones">
+                        <button type="submit" class="btn btn--primario">Ingresar</button>
+                    </div>
+                </form>
+
+                <div id="login-sesion-activa" class="sesion-resumen" hidden></div>
+            </div>
+        </section>
     </main>
 
     <footer class="pie">
@@ -376,5 +414,6 @@
     <script src="app.js"></script>
     <script src="inscripciones.js"></script>
     <script src="calificaciones.js"></script>
+    <script src="login.js"></script>
 </body>
 </html>
